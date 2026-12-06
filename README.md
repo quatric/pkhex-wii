@@ -1,0 +1,29 @@
+# pkhex-wii
+
+A save editor for the Pokémon games a Wii can run, for the Wii itself. A port of [PKHeX](https://github.com/kwsch/PKHeX) by Kurt (kwsch), with the interface and file handling of actoolkit-wii.
+
+| Game | Save | Where from |
+|---|---|---|
+| Pokémon Colosseum | `.gci` / raw 0x60000 | SD/USB, memory card |
+| Pokémon XD | `.gci` / raw 0x56000 | SD/USB, memory card |
+| Pokémon Box Ruby & Sapphire | `.gci` / raw 0x76000 | SD/USB, memory card |
+| Pokémon Battle Revolution | raw 0x380000 | SD/USB, Wii NAND, data.bin |
+| My Pokémon Ranch | raw (DP 0x54000 / Pt 0x7C000) | SD/USB, data.bin |
+
+Edits: trainer (name, IDs, money/coupons, play time), party and boxes (species, nickname, level/EXP, held item, moves/PP, ability, PID, IVs/EVs, friendship, egg, OT; copy/paste/delete/import/export `.ck3 .xk3 .pk3 .bk4 .rk4`), Colosseum/XD bag, Battle Revolution's four save slots.
+
+## Safety
+Layouts, crypto and checksums are ported from PKHeX and cross-checked against PKHeX.Core (`tools/crosscheck.sh /path/to/PKHeX`: saves made by PKHeX are read here, edited, written, and read back by PKHeX with valid checksums). Every save is re-encrypted, reloaded and compared before anything is written, and the original is copied to the SD card first.
+
+**It has not been tried on a real console or real saves.** Back up your saves yourself too.
+
+## Limits
+- Japanese text isn't editable; Shadow Pokémon species/PID/IVs are locked; no conversion between games' formats.
+- Ranch can edit existing Pokémon only (no add/delete); it can't be read from the NAND.
+- Battle Revolution NAND access depends on the IOS; the app looks for 0x380000-byte files under `/title/00010000/RPB?/data`.
+- The Pokédex, Colosseum/XD shadow tables and other save parts aren't edited.
+
+## Build
+`export DEVKITPRO=/opt/devkitpro DEVKITPPC=$DEVKITPRO/devkitPPC; make` (libogc2). `make host-test` runs the host checks.
+
+GPL-3.0, like PKHeX. Credits: PKHeX (kwsch and contributors), actoolkit-wii, GodModeWii.

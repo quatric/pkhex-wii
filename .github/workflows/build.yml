@@ -1,0 +1,32 @@
+name: build
+on: [push, pull_request]
+jobs:
+  wii:
+    runs-on: ubuntu-latest
+    container: ghcr.io/extremscorner/libogc2:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host compiler
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev curl
+      - name: Build
+        run: |
+          export DEVKITPRO=/opt/devkitpro DEVKITPPC=/opt/devkitpro/devkitPPC
+          make
+      - name: Host tests
+        run: make host-test
+      - name: Package
+        run: |
+          mkdir -p dist/apps/pkhex-wii
+          cp pkhex-wii.dol dist/apps/pkhex-wii/boot.dol
+          printf '<app version="1"><name>PKHeX for Wii</name><coder>quatric</coder><short_description>Pokemon save editor for Wii-era games</short_description></app>' > dist/apps/pkhex-wii/meta.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkhex-wii
+          path: dist
+      - name: Notify Discord
+        if: always() && github.event_name == 'push' && env.HOOK != ''
+        env:
+          HOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          STATUS: ${{ job.status }}
+          SHA: ${{ github.sha }}
+        run: curl -fsS -H 'Content-Type: application/json' -d "{\"content\":\"pkhex-wii build $STATUS ($(echo $SHA | cut -c1-7))\"}" "$HOOK" || true

@@ -1,0 +1,65 @@
+.SUFFIXES:
+ifeq ($(strip $(DEVKITPPC)),)
+$(error "Please set DEVKITPPC in your environment. export DEVKITPPC=<path to>devkitPPC")
+endif
+
+include $(DEVKITPRO)/libogc2/wii_rules
+
+TARGET   := pkhex-wii
+BUILD    := build
+SOURCES  := source
+INCLUDES := source
+
+CFLAGS   = -g -O2 -Wall $(MACHDEP) $(INCLUDE)
+ASFLAGS  = -g $(MACHDEP)
+CXXFLAGS = $(CFLAGS)
+LDFLAGS  = -g $(MACHDEP) -Wl,-Map,$(notdir $@).map
+LIBS     := -lwiiupdate -lwiiosk -linput-wii -lwiikeyboard -lfat -lwiiuse -lbte -logc -lz -lm
+LIBDIRS  := $(CURDIR)/libs/libwiiupdate $(CURDIR)/libs/libwiiosk $(CURDIR)/libs/libwiiinput
+
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+
+export OUTPUT   := $(CURDIR)/$(TARGET)
+export VPATH    := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR  := $(CURDIR)/$(BUILD)
+export LD       := $(CC)
+
+CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+SFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.S)))
+export OFILES   := $(CFILES:.c=.o) $(SFILES:.S=.o)
+export INCLUDE  := $(foreach dir,$(INCLUDES),-iquote $(CURDIR)/$(dir)) -iquote $(CURDIR)/libs/libwiiosk/source \
+                   $(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+                   -I$(LIBOGC_INC) -I$(PORTLIBS_PATH)/ppc/include
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib) -L$(LIBOGC_LIB) -L$(PORTLIBS_PATH)/ppc/lib
+
+.DEFAULT_GOAL := $(BUILD)
+.PHONY: $(BUILD) clean host-test libs
+# bundled libraries (libs/): input, on-screen keyboard, update check
+libs:
+	@$(MAKE) --no-print-directory -C libs/libwiiinput LIBOGC=$(DEVKITPRO)/libogc2/wii
+	@$(MAKE) --no-print-directory -C libs/libwiiosk LIBOGC_INC=$(DEVKITPRO)/libogc2/wii/include
+	@$(MAKE) --no-print-directory -C libs/libwiiupdate
+
+$(BUILD): libs
+	@[ -d $@ ] || mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+clean:
+	@rm -fr libs/*/build libs/*/lib
+	@rm -fr $(BUILD) $(OUTPUT).elf $(OUTPUT).dol
+
+# Host-side checks of the save handler (no Wii needed)
+host-test:
+	@mkdir -p build
+	cc -Wall -Isource tests/host_test.c source/pk.c source/save.c source/sha1.c source/data_*.c -o build/host_test && build/host_test
+
+else
+
+DEPENDS := $(OFILES:.o=.d)
+
+$(OUTPUT).dol: $(OUTPUT).elf
+$(OUTPUT).elf: $(OFILES)
+
+-include $(DEPENDS)
+
+endif

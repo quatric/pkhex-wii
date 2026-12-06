@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dgSpecHash": "kbDzrtcugNI=",
+  "success": true,
+  "projectFilePath": "/Volumes/SSD/larsen/repos/pkhex/tools/crosscheck/crosscheck.csproj",
+  "expectedPackageFiles": [
+    "/Volumes/SSD/larsen/claude-tmp/nuget/microsoft.netcore.app.ref/10.0.15/microsoft.netcore.app.ref.10.0.15.nupkg.sha512",
+    "/Volumes/SSD/larsen/claude-tmp/nuget/microsoft.aspnetcore.app.ref/10.0.15/microsoft.aspnetcore.app.ref.10.0.15.nupkg.sha512",
+    "/Volumes/SSD/larsen/claude-tmp/nuget/microsoft.netcore.app.host.osx-arm64/10.0.15/microsoft.netcore.app.host.osx-arm64.10.0.15.nupkg.sha512"
+  ],
+  "logs": []
+}
