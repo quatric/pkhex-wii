@@ -30,4 +30,5 @@ jobs:
         env:
           STATUS: ${{ job.status }}
           SHA: ${{ github.sha }}
-        run: curl -fsS -H 'Content-Type: application/json' -d "{\"content\":\"pkhex-wii build $STATUS ($(echo $SHA | cut -c1-7))\"}" "$HOOK" || true
+        run: |
+          curl -fsS -H 'Content-Type: application/json' -d "{\"content\":\"pkhex-wii build $STATUS (${SHA:0:7})\"}" "$HOOK" || true
