@@ -292,6 +292,8 @@ u32 ui_begin(void)
     return pressed;
 }
 
+void ui_restore_gx(void) { gx_state(); }
+
 void ui_end(void)
 {
     int x, y;

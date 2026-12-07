@@ -54,6 +54,7 @@ int sv_box_slots(const pksave_t *s, int box);
 void sv_box_name(const pksave_t *s, int box, char *out, size_t n);
 bool sv_set_box_name(pksave_t *s, int box, const char *name);   /* false: this game can't rename */
 int sv_box_name_max(const pksave_t *s);
+size_t sv_slot_off(const pksave_t *s, int box, int slot, int *size);   /* where a slot is in work (box -1: the party) */
 bool sv_get(const pksave_t *s, int box, int slot, mon_t *m);    /* false: empty (m is a blank of the right format) */
 bool sv_can_put(const pksave_t *s, int box, int slot);          /* slot may be written (not past the end of the party / Ranch) */
 void sv_put(pksave_t *s, int box, int slot, const mon_t *m);

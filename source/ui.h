@@ -38,6 +38,7 @@ int ui_text_w(const char *text, int size);
 /* A title bar and a bar of clickable key chips built from hint ("A: Select  B: Back  1: Rename"). Returns the
  * buttons whose chip was clicked this frame (OR them into the frame's presses). */
 u32 ui_page(const char *title, const char *hint);
+void ui_restore_gx(void);   /* after another renderer (the save inspector's Dear ImGui) drew this frame */
 /* A button; true when it was clicked this frame (A pressed while the pointer is on it). */
 bool ui_button(int x, int y, int w, int h, const char *label);
 bool ui_arrow(int x, int y, int w, int h, bool up);

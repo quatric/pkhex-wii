@@ -504,6 +504,11 @@ static uint8_t *slot_ptr(const pksave_t *s, int box, int slot, int *size)
     return s->work + box_base(s, box) + slot * *size;
 }
 
+size_t sv_slot_off(const pksave_t *s, int box, int slot, int *size)
+{
+    return (size_t)(slot_ptr(s, box, slot, size) - s->work);
+}
+
 bool sv_get(const pksave_t *s, int box, int slot, mon_t *m)
 {
     int sz;

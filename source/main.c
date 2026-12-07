@@ -6,8 +6,10 @@
 #include <string.h>
 #include <time.h>
 
+#include "data.h"
 #include "editors.h"
 #include "files.h"
+#include "inspector.h"
 #include "mcard.h"
 #include "save.h"
 #include "ui.h"
@@ -148,30 +150,58 @@ static bool backup_original(bool show)
     return true;
 }
 
-/* Lists the byte ranges that differ from what is stored (decrypted data, so a Colosseum or XD save shows what changed). */
+/* The save inspector's names for the party and box slots, and the Pokemon in the one under the cursor. */
+typedef struct { insp_region_t *rg; char (*names)[32]; int n; } slots_t;
+
+static void slot_note(size_t off, char *out, size_t n, void *ctx)
+{
+    const slots_t *t = ctx;
+    for (int i = 0; i < t->n; i++) {
+        if (off < t->rg[i].off || off - t->rg[i].off >= t->rg[i].len) continue;
+        int box = i < sv_party_max(&g_save) ? -1 : (i - sv_party_max(&g_save)) / 30;
+        int slot = box < 0 ? i : (i - sv_party_max(&g_save)) % 30;
+        mon_t m;
+        if (!sv_get(&g_save, box, slot, &m)) { snprintf(out, n, "(empty slot)"); return; }
+        int sp = (int)pk_get(&m, F_SPECIES);
+        char nick[24];
+        pk_get_text(&m, T_NICK, nick, sizeof nick);
+        snprintf(out, n, "%s (%s), level %d", nick, sp > 0 && sp < n_species ? species_names[sp] : "?", (int)pk_get(&m, F_LEVEL));
+        return;
+    }
+}
+
+/* Opens the save inspector on the decrypted save, with what differs from the stored copy in red. */
 static void show_changes(void)
 {
-    char m[700];
     size_t len;
     uint8_t *b = source_bytes(&len);
     pksave_t old;
     char err[120];
     sv_init(&old);
-    if (!b || !sv_load(&old, b, len, err, sizeof err)) { free(b); ui_message("What changed", "Nothing to compare with (opened from a copy, or the original can't be read)."); return; }
+    bool have_old = b && sv_load(&old, b, len, err, sizeof err) && old.wlen == g_save.wlen;
     free(b);
-    size_t o = 0, n = 0;
-    if (old.wlen != g_save.wlen) { sv_free(&old); ui_message("What changed", "The stored save differs in layout."); return; }
-    for (size_t i = 0; i < g_save.wlen;) {
-        if (g_save.work[i] == old.work[i]) { i++; continue; }
-        size_t a = i, last = i;
-        for (i++; i < g_save.wlen && i - last < 8; i++) if (g_save.work[i] != old.work[i]) last = i;
-        n++;
-        if (n <= 14) o += snprintf(m + o, sizeof m - o, "%06X +%u\n", (unsigned)a, (unsigned)(last - a + 1));
+    if (!have_old) ui_message("What changed", "Nothing to compare with (opened from a copy, or the stored save can't be read or differs in layout).\n\nThe save opens without changes marked.");
+
+    int np = sv_party_max(&g_save), nb = sv_box_count(&g_save), max = np + nb * 30;
+    slots_t t = { malloc(max * sizeof *t.rg), malloc(max * sizeof *t.names), 0 };
+    if (t.rg && t.names) {
+        for (int box = -1; box < nb; box++)
+            for (int slot = 0; slot < (box < 0 ? np : sv_box_slots(&g_save, box)); slot++) {
+                int sz;
+                size_t off = sv_slot_off(&g_save, box, slot, &sz);
+                if (off + sz > g_save.wlen) continue;
+                if (box < 0) snprintf(t.names[t.n], sizeof t.names[0], "Party %d", slot + 1);
+                else snprintf(t.names[t.n], sizeof t.names[0], "Box %d slot %d", box + 1, slot + 1);
+                t.rg[t.n] = (insp_region_t){ t.names[t.n], off, (size_t)sz };
+                t.n++;
+            }
     }
+    if (inspector_run("What changed", g_save.work, g_save.wlen, have_old ? old.work : NULL, have_old ? old.wlen : 0,
+                      t.rg, t.rg && t.names ? t.n : 0, t.rg && t.names ? slot_note : NULL, &t))
+        g_save.modified = true;
+    free(t.rg);
+    free(t.names);
     sv_free(&old);
-    if (!n) snprintf(m, sizeof m, "Nothing differs from what's stored.");
-    else snprintf(m + o, sizeof m - o, "%u range(s) in all", (unsigned)n);
-    ui_message("What changed", m);
 }
 
 /* Writes data over the NAND save at nandpath (no "nand:" prefix), backing the current one up to the SD card first. */
