@@ -20,7 +20,7 @@ jobs:
         run: |
           mkdir -p dist/apps/pkhex-wii
           cp pkhex-wii.dol dist/apps/pkhex-wii/boot.dol
-          printf '<app version="1"><name>PKHeX for Wii</name><coder>quatric</coder><short_description>Pokemon save editor for Wii-era games</short_description></app>' > dist/apps/pkhex-wii/meta.xml
+          printf '<app version="1"><name>PKHeX for Wii</name><coder>quatric</coder><short_description>Pokemon save editor for Wii-era games</short_description><ahb_access/></app>' > dist/apps/pkhex-wii/meta.xml
       - uses: actions/upload-artifact@v4
         with:
           name: pkhex-wii

@@ -63,10 +63,13 @@ static void open_file(void)
 
 static void open_nand(void)
 {
-    char paths[4][96], err[160], m[480];
+    char paths[4][96], err[160], m[640];
     int n = nand_find_br(paths);
     if (!n) {
-        snprintf(m, sizeof m, "No Battle Revolution save could be opened from the Wii's NAND.\n\n%s\nError -102 means this IOS does not let the app read another title's data; start the app under an IOS that allows NAND access (for example a cIOS).", nand_diag);
+        const char *hint = nand_full
+            ? "No Battle Revolution save is installed on this NAND (the game has never saved, or it is a different region)."
+            : "Error -102 means the IOS permission patch could not be applied, so the app can't read another title's data. Start the app from the Homebrew Channel (its meta.xml asks for full hardware access with <ahb_access/>); if that still fails, relaunch under a cIOS set up for NAND/title access.";
+        snprintf(m, sizeof m, "No Battle Revolution save could be opened from the Wii's NAND.\n\n%s\n%s", nand_diag, hint);
         ui_message("NAND", m);
         return;
     }

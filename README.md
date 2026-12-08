@@ -22,7 +22,7 @@ Layouts, crypto and checksums are ported from PKHeX and cross-checked against PK
 ## Limits
 - Japanese text isn't editable; Shadow Pokémon species/PID/IVs are locked; no conversion between games' formats.
 - Ranch can edit existing Pokémon only (no add/delete); it can't be read from the NAND.
-- Battle Revolution NAND access depends on the IOS; the app looks for 0x380000-byte files under `/title/00010000/RPB?/data`.
+- Battle Revolution's save lives under another title, so a stock IOS refuses to read it from the NAND (error -102). The app handles this the way GodModeWii does: `meta.xml` carries `<ahb_access/>` so the Homebrew Channel leaves `HW_AHBPROT` off (if some other loader didn't, it is cleared through `/dev/sha`), and the ISFS permission check in the running IOS is patched in memory. No cIOS is needed — just launch from the Homebrew Channel. It looks for 0x380000-byte files under `/title/00010000/RPB?/data`.
 - The Pokédex, Colosseum/XD shadow tables and other save parts aren't edited.
 
 ## Build

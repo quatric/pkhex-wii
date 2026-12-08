@@ -17,6 +17,7 @@ bool sd_dir(char *out, size_t n);                           /* "sd:/PKHeX-Wii" (
 /* Battle Revolution's save on the NAND: files of 0x380000 bytes under /title/00010000/RPB?/data */
 #define NAND_PREFIX "nand:"
 extern char nand_diag[240];   /* why nand_find_br found nothing */
+extern bool nand_full;        /* the ISFS permission check was patched (cross-title saves open) */
 int nand_find_br(char paths[4][96]);                        /* how many were found */
 uint8_t *nand_read(const char *path, size_t *len, int *err);
 bool nand_write(const char *path, const uint8_t *buf, size_t len, int *err);
