@@ -152,7 +152,7 @@ static void edit_stat_list(mon_t *m, bool ev)
 
 static void export_mon(const pksave_t *s, const mon_t *m)
 {
-    char dir[200], path[320], msg[360];
+    char dir[200], path[320], msg[384];
     uint8_t buf[PK_MAX];
     (void)s;
     if (!sd_dir(dir, sizeof dir)) { ui_message("No drive", "No SD card or USB drive was found."); return; }

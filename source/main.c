@@ -77,7 +77,7 @@ static void open_nand(void)
     for (int i = 0; i < n; i++) names[i] = paths[i];
     int r = n == 1 ? 0 : ui_menu("Which save?", names, n, 0);
     if (r < 0) return;
-    char full[120];
+    char full[400];
     bool databin;
     pksave_t s;
     sv_init(&s);
@@ -149,7 +149,7 @@ static bool backup_original(bool show)
     if (!ok) { if (show) ui_message("Backup", "Couldn't write the backup file."); return false; }
     g_backed = true;
     snprintf(g_note, sizeof g_note, "The original was backed up to\n%s", path);
-    if (show) { char m[340]; snprintf(m, sizeof m, "The save as it is stored now is backed up to\n%s", path); ui_message("Backup", m); }
+    if (show) { char m[360]; snprintf(m, sizeof m, "The save as it is stored now is backed up to\n%s", path); ui_message("Backup", m); }
     return true;
 }
 
@@ -188,8 +188,8 @@ static void show_changes(void)
     int np = sv_party_max(&g_save), nb = sv_box_count(&g_save), max = np + nb * 30;
     slots_t t = { malloc(max * sizeof *t.rg), malloc(max * sizeof *t.names), 0 };
     if (t.rg && t.names) {
-        for (int box = -1; box < nb; box++)
-            for (int slot = 0; slot < (box < 0 ? np : sv_box_slots(&g_save, box)); slot++) {
+        for (int box = -1; box < nb && t.n < max; box++)
+            for (int slot = 0; slot < (box < 0 ? np : sv_box_slots(&g_save, box)) && t.n < max; slot++) {
                 int sz;
                 size_t off = sv_slot_off(&g_save, box, slot, &sz);
                 if (off + sz > g_save.wlen) continue;

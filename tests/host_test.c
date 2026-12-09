@@ -20,8 +20,8 @@ static void vectors(const char *path)
     static char line[4096];
     int n = 0;
     while (fgets(line, sizeof line, f)) {
-        char fmts[8], *hex = line, *p;
-        long v[64];
+        char fmts[8], *hex, *p;
+        long v[64] = {0};
         if (sscanf(line, "%7s", fmts) != 1) continue;
         pkfmt_t fmt = !strcmp(fmts, "CK3") ? PKF_CK3 : !strcmp(fmts, "XK3") ? PKF_XK3 : !strcmp(fmts, "PK3") ? PKF_PK3 : !strcmp(fmts, "BK4") ? PKF_BK4 : PKF_RK4;
         hex = line + strlen(fmts) + 1;
