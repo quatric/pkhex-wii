@@ -199,9 +199,9 @@ static uint32_t xd_config(const pksave_t *s) { return s->sub[0] + 0xA8; }
 
 static bool xd_bounds(pksave_t *s)
 {
-    uint32_t t = xd_trainer(s), box = s->sub[2] + 0xA8;
+    uint64_t t = (uint64_t)s->sub[1] + 0xA8, box = (uint64_t)s->sub[2] + 0xA8, cfg = (uint64_t)s->sub[0] + 0xA8;
     return t + 0x30 + 6 * 196 <= XD_SLOT && t + 0x8F0 <= XD_SLOT && t + 0x4C8 + 0x328 + 60 * 4 <= XD_SLOT &&
-           box + 8 * (30 * 196 + 0x14) <= XD_SLOT && xd_config(s) + 0x40 <= XD_SLOT;
+           box + 8 * (30 * 196 + 0x14) <= XD_SLOT && cfg + 0x40 <= XD_SLOT;
 }
 
 static bool load_xd_layout(pksave_t *s)
@@ -324,7 +324,7 @@ static bool load_ranch(pksave_t *s, char *err, size_t en)
     if (cofs + 8 > s->wlen || endm + 4 > s->wlen) { snprintf(err, en, "Not a My Pokemon Ranch save"); return false; }
     s->rcount = (int)be32(s->work + cofs);
     s->rbox = (int)cofs + 4;
-    if (s->rcount < 0 || (size_t)s->rbox + (size_t)s->rcount * 164 > s->wlen) { snprintf(err, en, "Not a My Pokemon Ranch save"); return false; }
+    if (s->rcount < 0 || (uint64_t)s->rbox + (uint64_t)s->rcount * 164 > s->wlen) { snprintf(err, en, "Not a My Pokemon Ranch save"); return false; }
     uint8_t h[20];
     sha1_of(s->work + 20, s->wlen - 20, h);
     if (memcmp(h, s->work, 20)) { snprintf(err, en, "My Pokemon Ranch checksum doesn't match"); return false; }
