@@ -231,6 +231,7 @@ static bool load_colo(pksave_t *s, char *err, size_t en)
     for (int i = 0; i < 3; i++)
         if (le32(s->cont + COLO_START + i * COLO_SLOT) != 0x101) { snprintf(err, en, "Not a Colosseum save"); return false; }
     s->slot = latest_slot(s->cont, COLO_START, COLO_SLOT, 3);
+    if (s->slot < 0) { snprintf(err, en, "Not a Colosseum save"); return false; }
     s->wlen = COLO_SLOT;
     s->work = malloc(s->wlen);
     if (!s->work) return false;
@@ -245,6 +246,7 @@ static bool load_xd(pksave_t *s, char *err, size_t en)
     for (int i = 0; i < 2; i++)
         if ((le32(s->cont + XD_START + i * XD_SLOT) & 0xFFFEFFFFu) != 0x101) { snprintf(err, en, "Not an XD save"); return false; }
     s->slot = latest_slot(s->cont, XD_START, XD_SLOT, 2);
+    if (s->slot < 0) { snprintf(err, en, "Not an XD save"); return false; }
     s->wlen = XD_SLOT;
     s->work = malloc(s->wlen);
     if (!s->work) return false;
@@ -318,7 +320,7 @@ static bool load_ranch(pksave_t *s, char *err, size_t en)
     s->work = malloc(s->wlen);
     if (!s->work) return false;
     memcpy(s->work, s->cont, s->wlen);
-    uint32_t cofs = be32(s->work + 0x34) + 4, endm = be32(s->work + 0x3C);
+    uint64_t cofs = (uint64_t)be32(s->work + 0x34) + 4, endm = (uint64_t)be32(s->work + 0x3C);
     if (cofs + 8 > s->wlen || endm + 4 > s->wlen) { snprintf(err, en, "Not a My Pokemon Ranch save"); return false; }
     s->rcount = (int)be32(s->work + cofs);
     s->rbox = (int)cofs + 4;
@@ -433,6 +435,7 @@ uint8_t *sv_export(pksave_t *s, size_t *len, char *err, size_t en)
     pksave_t t;
     char e2[120] = "";
     if (!sv_load(&t, out, s->hdrlen + s->clen, e2, sizeof e2)) { snprintf(err, en, "Self-check failed: %s", e2); free(out); return NULL; }
+    if (s->game == G_BR) sv_select_slot(&t, s->slot);
     bool same = t.game == s->game && t.wlen == s->wlen;
     if (same && s->game == G_RANCH) same = !memcmp(t.work + 20, s->work + 20, s->wlen - 20);
     else if (same) same = !memcmp(t.work, s->work, s->wlen);

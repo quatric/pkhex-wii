@@ -132,7 +132,7 @@ static void edit_stat_list(mon_t *m, bool ev)
         }
         names[6] = ev ? "Clear all" : "All 31";
         names[7] = ev ? "252 / 252 in Atk and Spe, 6 in HP" : "All 0";
-        int r = ui_menu(ev ? "EVs" : "IVs", names, ev ? 7 : 8, cur);
+        int r = ui_menu(ev ? "EVs" : "IVs", names, 8, cur);
         if (r < 0) return;
         cur = r;
         if (r < 6) {
