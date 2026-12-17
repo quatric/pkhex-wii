@@ -7,3 +7,4 @@ source/data_held.c
 source/data_items.c
 source/data_personal.c
 source/data_text.c
+tools/gen_held.py
