@@ -5,8 +5,8 @@
 #include "save.h"
 
 void ed_trainer(pksave_t *s);
-void ed_boxes(pksave_t *s);      /* party and boxes, with the Pokemon editor */
-void ed_bag(pksave_t *s);        /* Colosseum and XD */
-void ed_slots(pksave_t *s);      /* Battle Revolution's four save slots */
+void ed_boxes(pksave_t *s); /* party and boxes, with the Pokemon editor */
+void ed_bag(pksave_t *s);   /* Colosseum and XD */
+void ed_slots(pksave_t *s); /* Battle Revolution's four save slots */
 void ed_summary(const pksave_t *s);
 #endif

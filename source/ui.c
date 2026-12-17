@@ -9,29 +9,39 @@
 #include <string.h>
 #include <wiiosk.h>
 
-#include "osk_internal.h"   /* libwiiosk's font atlas and glyph metrics */
+#include "osk_internal.h" /* libwiiosk's font atlas and glyph metrics */
 #include <wiiuse/wpad.h>
 
-#define FIFO_SIZE (256 * 1024)
-#define TITLE_H 40
-#define FOOT_H 38
+#define FIFO_SIZE        (256 * 1024)
+#define TITLE_H          40
+#define FOOT_H           38
 #define RGBA(r, g, b, a) ((u32)(r) << 24 | (u32)(g) << 16 | (u32)(b) << 8 | (u32)(a))
 
-static const u32 C_TEXT = RGBA(236, 240, 248, 255), C_DIM = RGBA(150, 162, 188, 255), C_ACCENT = RGBA(255, 216, 96, 255);
+static const u32 C_TEXT = RGBA(236, 240, 248, 255), C_DIM = RGBA(150, 162, 188, 255),
+                 C_ACCENT = RGBA(255, 216, 96, 255);
 
 static GXRModeObj *rmode;
 static void *xfbs[2];
 static int fb;
 static int sw = 640, sh = 480;
 static GXTexObj fonttex;
-static int mode = -1;   /* 0 flat colours, 1 font texture */
+static int mode = -1; /* 0 flat colours, 1 font texture */
 static u32 held_now, prev_held, frame_k;
 static int repeat_frames;
 static bool ptr_mode, saw_ptr;
 
-int ui_screen_w(void) { return sw; }
-int ui_screen_h(void) { return sh; }
-u32 ui_held(void) { return held_now; }
+int ui_screen_w(void)
+{
+    return sw;
+}
+int ui_screen_h(void)
+{
+    return sh;
+}
+u32 ui_held(void)
+{
+    return held_now;
+}
 
 /* ---------------------------------------------------------------- GX */
 
@@ -115,7 +125,10 @@ static void tri(int x1, int y1, int x2, int y2, int x3, int y3, u32 c)
     GX_End();
 }
 
-void ui_fill(int x, int y, int w, int h, int r, int g, int b) { quad(x, y, w, h, RGBA(r, g, b, 255), RGBA(r, g, b, 255)); }
+void ui_fill(int x, int y, int w, int h, int r, int g, int b)
+{
+    quad(x, y, w, h, RGBA(r, g, b, 255), RGBA(r, g, b, 255));
+}
 
 static void outline(int x, int y, int w, int h, u32 c)
 {
@@ -125,7 +138,10 @@ static void outline(int x, int y, int w, int h, u32 c)
     quad(x + w - 1, y, 1, h, c, c);
 }
 
-void ui_box(int x, int y, int w, int h, int r, int g, int b) { outline(x, y, w, h, RGBA(r, g, b, 255)); }
+void ui_box(int x, int y, int w, int h, int r, int g, int b)
+{
+    outline(x, y, w, h, RGBA(r, g, b, 255));
+}
 
 /* ---------------------------------------------------------------- text */
 
@@ -135,9 +151,10 @@ static void font_init(void)
     unsigned w = osk_font_atlas_w, h = osk_font_atlas_h;
     u8 *atlas = osk_font_unpack(), *buf = memalign(32, w * h / 2), *out = buf;
     if (!atlas || !buf) return;
-    for (unsigned ty = 0; ty < h; ty += 8)   /* I4 tiles are 8x8 texels, 4 bytes a row */
+    for (unsigned ty = 0; ty < h; ty += 8) /* I4 tiles are 8x8 texels, 4 bytes a row */
         for (unsigned tx = 0; tx < w; tx += 8)
-            for (unsigned y = 0; y < 8; y++, out += 4) memcpy(out, &atlas[((ty + y) * w + tx) / 2], 4);
+            for (unsigned y = 0; y < 8; y++, out += 4)
+                memcpy(out, &atlas[((ty + y) * w + tx) / 2], 4);
     free(atlas);
     DCFlushRange(buf, w * h / 2);
     GX_InitTexObj(&fonttex, buf, w, h, GX_TF_I4, GX_CLAMP, GX_CLAMP, GX_FALSE);
@@ -145,9 +162,13 @@ static void font_init(void)
 }
 
 /* Atlas units to pixels for a text size (about the height of a capital's line box). */
-static float font_k(int size) { return 23.0f * (size * 9 / 8.0f) / 36.0f / osk_font_cap; }
+static float font_k(int size)
+{
+    return 23.0f * (size * 9 / 8.0f) / 36.0f / osk_font_cap;
+}
 
-/* Draws (or measures) UTF-8 s with its top-left at x, y; pitch > 0 centres every glyph in a fixed cell. Returns the width. */
+/* Draws (or measures) UTF-8 s with its top-left at x, y; pitch > 0 centres every glyph in a fixed cell. Returns the
+ * width. */
 static int text_run(int x, int y, int size, u32 color, const char *s, int pitch, bool draw)
 {
     float k = font_k(size), pen = x, base = y + size * 0.86f, aw = osk_font_atlas_w, ah = osk_font_atlas_h;
@@ -164,10 +185,18 @@ static int text_run(int x, int y, int size, u32 color, const char *s, int pitch,
             float x0 = gx + g->left * k, y0 = base - g->top * k, x1 = x0 + g->w * k, y1 = y0 + g->h * k;
             float s0 = g->x / aw, t0 = g->y / ah, s1 = (g->x + g->w) / aw, t1 = (g->y + g->h) / ah;
             GX_Begin(GX_QUADS, GX_VTXFMT1, 4);
-            GX_Position2f32(x0, y0); GX_Color1u32(color); GX_TexCoord2f32(s0, t0);
-            GX_Position2f32(x1, y0); GX_Color1u32(color); GX_TexCoord2f32(s1, t0);
-            GX_Position2f32(x1, y1); GX_Color1u32(color); GX_TexCoord2f32(s1, t1);
-            GX_Position2f32(x0, y1); GX_Color1u32(color); GX_TexCoord2f32(s0, t1);
+            GX_Position2f32(x0, y0);
+            GX_Color1u32(color);
+            GX_TexCoord2f32(s0, t0);
+            GX_Position2f32(x1, y0);
+            GX_Color1u32(color);
+            GX_TexCoord2f32(s1, t0);
+            GX_Position2f32(x1, y1);
+            GX_Color1u32(color);
+            GX_TexCoord2f32(s1, t1);
+            GX_Position2f32(x0, y1);
+            GX_Color1u32(color);
+            GX_TexCoord2f32(s0, t1);
             GX_End();
         }
         pen += pitch ? pitch : adv;
@@ -175,7 +204,10 @@ static int text_run(int x, int y, int size, u32 color, const char *s, int pitch,
     return (int)(pen - x + 0.5f);
 }
 
-int ui_text_w(const char *text, int size) { return text_run(0, 0, size, 0, text, 0, false); }
+int ui_text_w(const char *text, int size)
+{
+    return text_run(0, 0, size, 0, text, 0, false);
+}
 
 void ui_label(int x, int y, int size, uint32_t rgba, const char *fmt, ...)
 {
@@ -187,16 +219,24 @@ void ui_label(int x, int y, int size, uint32_t rgba, const char *fmt, ...)
     text_run(x, y, size, rgba, b, 0, true);
 }
 
-static int mono_pitch(int size) { return size * 53 / 100 + 1; }
+static int mono_pitch(int size)
+{
+    return size * 53 / 100 + 1;
+}
 
-void ui_label_mono(int x, int y, int size, uint32_t rgba, const char *text) { text_run(x, y, size, rgba, text, mono_pitch(size), true); }
+void ui_label_mono(int x, int y, int size, uint32_t rgba, const char *text)
+{
+    text_run(x, y, size, rgba, text, mono_pitch(size), true);
+}
 
 void ui_ascii(char *dst, size_t n, const char *s)
 {
     size_t o = 0;
     for (const uint8_t *p = (const uint8_t *)s; *p && o + 1 < n; p++) {
-        if (*p < 0x80) dst[o++] = (*p >= 0x20 || *p == '\n') ? *p : '?';
-        else if (*p >= 0xC0) dst[o++] = '?';   /* one '?' per character, not per byte */
+        if (*p < 0x80)
+            dst[o++] = (*p >= 0x20 || *p == '\n') ? *p : '?';
+        else if (*p >= 0xC0)
+            dst[o++] = '?'; /* one '?' per character, not per byte */
     }
     dst[o] = 0;
 }
@@ -212,7 +252,13 @@ static int wrap_text(int x, int y, int w, int size, u32 color, const char *text,
             if (p[n] == ' ') last_space = n;
             memcpy(line, p, n + 1);
             line[n + 1] = 0;
-            if (ui_text_w(line, size) > w) { if (last_space > 0) n = last_space; else if (n > 0) n--; break; }
+            if (ui_text_w(line, size) > w) {
+                if (last_space > 0)
+                    n = last_space;
+                else if (n > 0)
+                    n--;
+                break;
+            }
             n++;
         }
         memcpy(line, p, n);
@@ -230,7 +276,7 @@ static int wrap_text(int x, int y, int w, int size, u32 color, const char *text,
 static u32 read_buttons(void)
 {
     INPUT_Update();
-    u32 b = INPUT_ButtonsHeld(), out = 0;   /* controllers, plus the keyboard and mouse mapped onto them */
+    u32 b = INPUT_ButtonsHeld(), out = 0; /* controllers, plus the keyboard and mouse mapped onto them */
     if (b & WPAD_BUTTON_A) out |= UI_A;
     if (b & WPAD_BUTTON_B) out |= UI_B;
     if (b & WPAD_BUTTON_PLUS) out |= UI_PLUS;
@@ -271,7 +317,10 @@ bool ui_pointer_in(int x, int y, int w, int h)
     return ui_pointer(&px, &py) && px >= x && px < x + w && py >= y && py < y + h;
 }
 
-bool ui_pointer_down(void) { return ui_pointer(NULL, NULL) && (held_now & UI_A); }
+bool ui_pointer_down(void)
+{
+    return ui_pointer(NULL, NULL) && (held_now & UI_A);
+}
 
 /* ---------------------------------------------------------------- frames */
 
@@ -283,7 +332,8 @@ u32 ui_begin(void)
     if (dirs && dirs == (prev_held & UI_ANY_DIR)) {
         repeat_frames++;
         if (repeat_frames >= 18 && (repeat_frames - 18) % 3 == 0) pressed |= dirs;
-    } else repeat_frames = 0;
+    } else
+        repeat_frames = 0;
     prev_held = held_now;
     if (pressed & UI_ANY_DIR) ptr_mode = false;
     frame_k = pressed;
@@ -292,12 +342,15 @@ u32 ui_begin(void)
     return pressed;
 }
 
-void ui_restore_gx(void) { gx_state(); }
+void ui_restore_gx(void)
+{
+    gx_state();
+}
 
 void ui_end(void)
 {
     int x, y;
-    if (INPUT_CursorActive()) {   /* the pointer: a white arrow with a dark edge */
+    if (INPUT_CursorActive()) { /* the pointer: a white arrow with a dark edge */
         INPUT_CursorPosition(&x, &y);
         tri(x - 1, y - 2, x - 1, y + 25, x + 18, y + 18, RGBA(10, 10, 20, 255));
         tri(x + 1, y + 2, x + 1, y + 20, x + 13, y + 15, RGBA(255, 255, 255, 255));
@@ -314,7 +367,7 @@ void ui_end(void)
 void ui_init(void)
 {
     VIDEO_Init();
-    INPUT_Init();   /* libwiiinput: Wii Remote (+ Nunchuk), Classic, GC pad, USB keyboard and mouse */
+    INPUT_Init(); /* libwiiinput: Wii Remote (+ Nunchuk), Classic, GC pad, USB keyboard and mouse */
     rmode = VIDEO_GetPreferredMode(NULL);
     xfbs[0] = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
     xfbs[1] = MEM_K0_TO_K1(SYS_AllocateFramebuffer(rmode));
@@ -331,27 +384,40 @@ void ui_init(void)
     void *fifo = MEM_K0_TO_K1(memalign(32, FIFO_SIZE));
     memset(fifo, 0, FIFO_SIZE);
     GX_Init(fifo, FIFO_SIZE);
-    GX_SetCopyClear((GXColor){ 0, 0, 0, 255 }, GX_MAX_Z24);
+    GX_SetCopyClear((GXColor){0, 0, 0, 255}, GX_MAX_Z24);
     font_init();
     INPUT_SetScreenSize(sw, sh);
     gx_state();
 }
 
-void ui_shutdown(void) { INPUT_Shutdown(); }
+void ui_shutdown(void)
+{
+    INPUT_Shutdown();
+}
 
 /* ---------------------------------------------------------------- page and buttons */
 
-typedef struct { u32 bit; char key[8]; char label[40]; } chip_t;
+typedef struct {
+    u32 bit;
+    char key[8];
+    char label[40];
+} chip_t;
 
 static u32 key_bit(const char *k, int n)
 {
     if (n == 1) switch (k[0]) {
-        case 'A': return UI_A;
-        case 'B': return UI_B;
-        case '1': return UI_ONE;
-        case '2': return UI_TWO;
-        case '+': return UI_PLUS;
-        case '-': return UI_MINUS;
+        case 'A':
+            return UI_A;
+        case 'B':
+            return UI_B;
+        case '1':
+            return UI_ONE;
+        case '2':
+            return UI_TWO;
+        case '+':
+            return UI_PLUS;
+        case '-':
+            return UI_MINUS;
         }
     if (n == 4 && !strncmp(k, "HOME", 4)) return UI_HOME;
     return 0;
@@ -363,24 +429,33 @@ static int parse_hint(const char *h, chip_t *c, int max)
     int n = 0;
     const char *p = h;
     while (*p && n < max) {
-        while (*p == ' ') p++;
+        while (*p == ' ')
+            p++;
         const char *q = p;
-        while (*q && *q != ':' && *q != ' ') q++;
-        if (*q != ':') { while (*p && *p != ' ') p++; continue; }
+        while (*q && *q != ':' && *q != ' ')
+            q++;
+        if (*q != ':') {
+            while (*p && *p != ' ')
+                p++;
+            continue;
+        }
         int kl = q - p;
         if (kl > 7) kl = 7;
         memcpy(c[n].key, p, kl);
         c[n].key[kl] = 0;
         c[n].bit = key_bit(p, kl);
         q++;
-        while (*q == ' ') q++;
+        while (*q == ' ')
+            q++;
         const char *e = q;
         for (const char *r = q; *r;) {
-            while (*r == ' ') r++;
+            while (*r == ' ')
+                r++;
             const char *w = r;
-            while (*r && *r != ' ') r++;
+            while (*r && *r != ' ')
+                r++;
             const char *colon = memchr(w, ':', r - w);
-            if (colon && colon - w <= 7) break;   /* the next key */
+            if (colon && colon - w <= 7) break; /* the next key */
             e = r;
         }
         int ll = e - q;
@@ -408,7 +483,8 @@ u32 ui_page(const char *title, const char *hint)
         int kw = ui_text_w(chips[i].key, 15) + 12, lw = ui_text_w(chips[i].label, 15), w = kw + lw + 14;
         if (x + w > sw - 6) break;
         bool hot = chips[i].bit && ui_pointer_in(x, y, w, 26);
-        quad(x, y, w, 26, hot ? RGBA(70, 110, 190, 255) : RGBA(40, 50, 88, 255), hot ? RGBA(50, 84, 150, 255) : RGBA(30, 38, 70, 255));
+        quad(x, y, w, 26, hot ? RGBA(70, 110, 190, 255) : RGBA(40, 50, 88, 255),
+             hot ? RGBA(50, 84, 150, 255) : RGBA(30, 38, 70, 255));
         quad(x, y, kw, 26, RGBA(255, 216, 96, 255), RGBA(230, 170, 50, 255));
         text_run(x + 6, y + 5, 15, RGBA(30, 24, 0, 255), chips[i].key, 0, true);
         text_run(x + kw + 7, y + 5, 15, C_TEXT, chips[i].label, 0, true);
@@ -418,12 +494,16 @@ u32 ui_page(const char *title, const char *hint)
     return got;
 }
 
-static bool hit(int x, int y, int w, int h) { return ui_pointer_in(x, y, w, h) && (frame_k & UI_A); }
+static bool hit(int x, int y, int w, int h)
+{
+    return ui_pointer_in(x, y, w, h) && (frame_k & UI_A);
+}
 
 bool ui_button(int x, int y, int w, int h, const char *label)
 {
     bool hot = ui_pointer_in(x, y, w, h);
-    quad(x, y, w, h, hot ? RGBA(84, 128, 214, 255) : RGBA(52, 78, 140, 255), hot ? RGBA(54, 90, 170, 255) : RGBA(32, 50, 100, 255));
+    quad(x, y, w, h, hot ? RGBA(84, 128, 214, 255) : RGBA(52, 78, 140, 255),
+         hot ? RGBA(54, 90, 170, 255) : RGBA(32, 50, 100, 255));
     outline(x, y, w, h, hot ? RGBA(255, 216, 96, 255) : RGBA(110, 130, 190, 255));
     int tw = ui_text_w(label, 18);
     text_run(x + (w - tw) / 2, y + (h - 18) / 2, 18, C_TEXT, label, 0, true);
@@ -433,11 +513,14 @@ bool ui_button(int x, int y, int w, int h, const char *label)
 bool ui_arrow(int x, int y, int w, int h, bool up)
 {
     bool hot = ui_pointer_in(x, y, w, h);
-    quad(x, y, w, h, hot ? RGBA(84, 128, 214, 255) : RGBA(52, 78, 140, 255), hot ? RGBA(54, 90, 170, 255) : RGBA(32, 50, 100, 255));
+    quad(x, y, w, h, hot ? RGBA(84, 128, 214, 255) : RGBA(52, 78, 140, 255),
+         hot ? RGBA(54, 90, 170, 255) : RGBA(32, 50, 100, 255));
     outline(x, y, w, h, hot ? RGBA(255, 216, 96, 255) : RGBA(110, 130, 190, 255));
     int cx = x + w / 2, cy = y + h / 2, s = h / 4 + 2;
-    if (up) tri(cx - s, cy + s / 2, cx + s, cy + s / 2, cx, cy - s, C_TEXT);
-    else tri(cx - s, cy - s / 2, cx, cy + s, cx + s, cy - s / 2, C_TEXT);
+    if (up)
+        tri(cx - s, cy + s / 2, cx + s, cy + s / 2, cx, cy - s, C_TEXT);
+    else
+        tri(cx - s, cy - s / 2, cx, cy + s, cx + s, cy - s / 2, C_TEXT);
     return hit(x, y, w, h);
 }
 
@@ -485,7 +568,7 @@ void ui_busy(const char *text)
 
 /* ---------------------------------------------------------------- lists */
 
-static int hold_step(int x, int y, int w, int h, int *hold)   /* a held pointer click that repeats; true on each step */
+static int hold_step(int x, int y, int w, int h, int *hold) /* a held pointer click that repeats; true on each step */
 {
     if (ui_pointer_in(x, y, w, h) && (held_now & UI_A)) {
         (*hold)++;
@@ -494,7 +577,8 @@ static int hold_step(int x, int y, int w, int h, int *hold)   /* a held pointer 
     return 0;
 }
 
-static int list_impl(const char *title, int count, ui_row_fn row, void *ctx, int cur, const char *hint, u32 extra, u32 *key, bool big)
+static int list_impl(const char *title, int count, ui_row_fn row, void *ctx, int cur, const char *hint, u32 extra,
+                     u32 *key, bool big)
 {
     const int size = big ? 21 : 17, rowh = big ? 32 : 25, x0 = 16, y0 = TITLE_H + 12, sbw = 18;
     int per = (sh - FOOT_H - y0 - 8) / rowh;
@@ -531,8 +615,11 @@ static int list_impl(const char *title, int count, ui_row_fn row, void *ctx, int
             if (i == cur) {
                 quad(x0, y, w, rowh, RGBA(70, 124, 220, 255), RGBA(44, 86, 170, 255));
                 quad(x0, y, 4, rowh, RGBA(255, 216, 96, 255), RGBA(255, 176, 40, 255));
-            } else quad(x0, y, w, rowh, (i & 1) ? RGBA(26, 32, 58, 255) : RGBA(31, 38, 68, 255), (i & 1) ? RGBA(26, 32, 58, 255) : RGBA(31, 38, 68, 255));
-            text_run(x0 + 12, y + (rowh - size) / 2, size, i == cur ? RGBA(255, 255, 255, 255) : C_TEXT, buf, big ? 0 : mono_pitch(size), true);
+            } else
+                quad(x0, y, w, rowh, (i & 1) ? RGBA(26, 32, 58, 255) : RGBA(31, 38, 68, 255),
+                     (i & 1) ? RGBA(26, 32, 58, 255) : RGBA(31, 38, 68, 255));
+            text_run(x0 + 12, y + (rowh - size) / 2, size, i == cur ? RGBA(255, 255, 255, 255) : C_TEXT, buf,
+                     big ? 0 : mono_pitch(size), true);
         }
         if (!count) text_run(x0 + 12, y0 + 6, 18, C_DIM, "(nothing here)", 0, true);
         GX_SetScissor(0, 0, sw, sh);
@@ -540,7 +627,9 @@ static int list_impl(const char *title, int count, ui_row_fn row, void *ctx, int
         /* scroll bar: arrows at the ends, a thumb, and a track that pages */
         int sx = sw - x0 - sbw, th = per * rowh - 2 * 24;
         if (ui_arrow(sx, y0, sbw, 22, true) || hold_step(sx, y0, sbw, 22, &hold_up) > 0) top -= 3;
-        if (ui_arrow(sx, y0 + per * rowh - 22, sbw, 22, false) || hold_step(sx, y0 + per * rowh - 22, sbw, 22, &hold_dn) > 0) top += 3;
+        if (ui_arrow(sx, y0 + per * rowh - 22, sbw, 22, false) ||
+            hold_step(sx, y0 + per * rowh - 22, sbw, 22, &hold_dn) > 0)
+            top += 3;
         if (!(held_now & UI_A)) hold_up = hold_dn = 0;
         quad(sx, y0 + 24, sbw, th, RGBA(30, 38, 70, 255), RGBA(30, 38, 70, 255));
         if (count > per) {
@@ -552,14 +641,19 @@ static int list_impl(const char *title, int count, ui_row_fn row, void *ctx, int
         ui_end();
         if (top < 0) top = 0;
         if (count > per && top > count - per) top = count - per;
-        if (k & UI_UP) cur = cur > 0 ? cur - 1 : count - 1;
-        else if (k & UI_DOWN) cur = cur + 1 < count ? cur + 1 : 0;
-        else if (k & UI_LEFT) cur = cur - per > 0 ? cur - per : 0;
-        else if (k & UI_RIGHT) cur = cur + per < count ? cur + per : count - 1;
+        if (k & UI_UP)
+            cur = cur > 0 ? cur - 1 : count - 1;
+        else if (k & UI_DOWN)
+            cur = cur + 1 < count ? cur + 1 : 0;
+        else if (k & UI_LEFT)
+            cur = cur - per > 0 ? cur - per : 0;
+        else if (k & UI_RIGHT)
+            cur = cur + per < count ? cur + per : count - 1;
         else if (k & UI_A) {
             bool chosen = (chips & UI_A) || (hover >= 0 && (phys & UI_A)) || (!ui_pointer(NULL, NULL) && (phys & UI_A));
             if (count && chosen) return cur;
-        } else if (k & (UI_B | UI_HOME)) return -1;
+        } else if (k & (UI_B | UI_HOME))
+            return -1;
         else if (k & extra) {
             if (key) *key = k & extra;
             return count ? cur : 0;
@@ -573,7 +667,10 @@ int ui_list(const char *title, int count, ui_row_fn row, void *ctx, int cur, con
     return list_impl(title, count, row, ctx, cur, hint, extra, key, false);
 }
 
-static void menu_row(int i, char *out, size_t n, void *ctx) { snprintf(out, n, "%s", ((const char *const *)ctx)[i]); }
+static void menu_row(int i, char *out, size_t n, void *ctx)
+{
+    snprintf(out, n, "%s", ((const char *const *)ctx)[i]);
+}
 
 int ui_menu(const char *title, const char *const *items, int count, int start)
 {
@@ -593,7 +690,7 @@ bool ui_choice(const char *title, const char *const *names, int count, int *val)
 bool ui_number(const char *title, const char *label, int64_t *val, int64_t min, int64_t max)
 {
     int64_t v = *val;
-    static const int d1[4] = { -1000, -100, -10, -1 }, d2[4] = { 1, 10, 100, 1000 };
+    static const int d1[4] = {-1000, -100, -10, -1}, d2[4] = {1, 10, 100, 1000};
     for (;;) {
         u32 k = ui_begin();
         k |= ui_page(title, "A: OK  B: Cancel  1: Max  2: Min");
@@ -628,7 +725,10 @@ bool ui_number(const char *title, const char *label, int64_t *val, int64_t min, 
         if (k & UI_TWO) v = min;
         if (v < min) v = min;
         if (v > max) v = max;
-        if (ok || ((k & UI_A) && !ui_pointer(NULL, NULL))) { *val = v; return true; }
+        if (ok || ((k & UI_A) && !ui_pointer(NULL, NULL))) {
+            *val = v;
+            return true;
+        }
         if (cancel || (k & (UI_B | UI_HOME))) return false;
     }
 }
@@ -645,13 +745,20 @@ bool ui_hex(const char *title, const char *label, uint32_t *val, int digits)
         int step = 0, sel = pos;
         for (int i = 0; i < digits; i++) {
             int bx = x + i * (bw + gap), sh_ = (digits - 1 - i) * 4;
-            if (ui_arrow(bx, 110, bw, 34, true)) { step = 1; sel = i; }
-            quad(bx, 150, bw, 64, i == pos ? RGBA(70, 124, 220, 255) : RGBA(14, 18, 36, 255), i == pos ? RGBA(44, 86, 170, 255) : RGBA(14, 18, 36, 255));
+            if (ui_arrow(bx, 110, bw, 34, true)) {
+                step = 1;
+                sel = i;
+            }
+            quad(bx, 150, bw, 64, i == pos ? RGBA(70, 124, 220, 255) : RGBA(14, 18, 36, 255),
+                 i == pos ? RGBA(44, 86, 170, 255) : RGBA(14, 18, 36, 255));
             outline(bx, 150, bw, 64, RGBA(90, 108, 170, 255));
-            char c[2] = { "0123456789ABCDEF"[(v >> sh_) & 0xF], 0 };
+            char c[2] = {"0123456789ABCDEF"[(v >> sh_) & 0xF], 0};
             text_run(bx + (bw - ui_text_w(c, 40)) / 2, 160, 40, C_ACCENT, c, 0, true);
             if (hit(bx, 150, bw, 64)) pos = i;
-            if (ui_arrow(bx, 220, bw, 34, false)) { step = -1; sel = i; }
+            if (ui_arrow(bx, 220, bw, 34, false)) {
+                step = -1;
+                sel = i;
+            }
         }
         bool ok = ui_button(cx - 190, 300, 184, 44, "OK"), cancel = ui_button(cx + 6, 300, 184, 44, "Cancel");
         ui_end();
@@ -668,7 +775,10 @@ bool ui_hex(const char *title, const char *label, uint32_t *val, int digits)
         if (k & UI_PLUS) v += 0x100;
         if (k & UI_MINUS) v -= 0x100;
         if (digits < 8) v &= (1u << (digits * 4)) - 1;
-        if (ok || ((k & UI_A) && !ui_pointer(NULL, NULL))) { *val = v; return true; }
+        if (ok || ((k & UI_A) && !ui_pointer(NULL, NULL))) {
+            *val = v;
+            return true;
+        }
         if (cancel || (k & (UI_B | UI_HOME))) return false;
     }
 }
@@ -695,8 +805,12 @@ bool ui_text(const char *title, char *buf, int maxchars)
         prev_held = read_buttons();
         if (!done) return false;
         bool ascii = true;
-        for (const char *p = out; *p; p++) if ((uint8_t)*p >= 0x80) ascii = false;
-        if (ascii) { strcpy(buf, out); return true; }
+        for (const char *p = out; *p; p++)
+            if ((uint8_t)*p >= 0x80) ascii = false;
+        if (ascii) {
+            strcpy(buf, out);
+            return true;
+        }
         ui_message("Name", "Only plain English letters, digits and punctuation can be typed here.");
         ui_ascii(init, sizeof init, out);
     }

@@ -1,0 +1,9 @@
+# Paths (directories or files) that the C formatter must leave alone.
+# Third-party, generated and Objective-C code is kept byte-for-byte.
+libs
+source/data.h
+source/data_chars.c
+source/data_held.c
+source/data_items.c
+source/data_personal.c
+source/data_text.c
