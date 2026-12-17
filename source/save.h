@@ -11,28 +11,29 @@ typedef enum { G_NONE, G_COLO, G_XD, G_BOX, G_BR, G_RANCH } pkgame_t;
 
 typedef struct {
     pkgame_t game;
-    uint8_t hdr[0x40];     /* the .gci header, when the file had one */
+    uint8_t hdr[0x40]; /* the .gci header, when the file had one */
     size_t hdrlen;
-    uint8_t *cont;         /* the file body (BR: decrypted); Colo / XD slots other than the active one stay as read */
+    uint8_t *cont; /* the file body (BR: decrypted); Colo / XD slots other than the active one stay as read */
     size_t clen;
-    uint8_t *work;         /* active slot, decrypted (Colo, XD, BR); the whole file (Ranch); unpacked boxes (Box) */
+    uint8_t *work; /* active slot, decrypted (Colo, XD, BR); the whole file (Ranch); unpacked boxes (Box) */
     size_t wlen;
-    int slot;              /* Colo / XD: index of the slot in use; BR: save slot 0..3 */
-    int part;              /* BR: which half of the file holds the newest save */
+    int slot; /* Colo / XD: index of the slot in use; BR: save slot 0..3 */
+    int part; /* BR: which half of the file holds the newest save */
     bool jp;
     bool modified;
     /* XD */
     uint32_t sub[16], sublen[16];
     /* Box R/S: the 35 blocks in use, sorted */
     int nblk;
-    struct { int off, id; bool extra; } blk[35];
+    struct {
+        int off, id;
+        bool extra;
+    } blk[35];
     /* Ranch */
     int rcount, rbox;
 } pksave_t;
 
-typedef enum {
-    TR_OT, TR_TID, TR_SID, TR_MONEY, TR_COUPONS, TR_HOURS, TR_MINUTES, TR_SECONDS, TR_COUNT
-} trfield_t;
+typedef enum { TR_OT, TR_TID, TR_SID, TR_MONEY, TR_COUPONS, TR_HOURS, TR_MINUTES, TR_SECONDS, TR_COUNT } trfield_t;
 
 void sv_init(pksave_t *s);
 void sv_free(pksave_t *s);
@@ -52,14 +53,14 @@ int sv_party_count(const pksave_t *s);
 int sv_box_count(const pksave_t *s);
 int sv_box_slots(const pksave_t *s, int box);
 void sv_box_name(const pksave_t *s, int box, char *out, size_t n);
-bool sv_set_box_name(pksave_t *s, int box, const char *name);   /* false: this game can't rename */
+bool sv_set_box_name(pksave_t *s, int box, const char *name); /* false: this game can't rename */
 int sv_box_name_max(const pksave_t *s);
-size_t sv_slot_off(const pksave_t *s, int box, int slot, int *size);   /* where a slot is in work (box -1: the party) */
-bool sv_get(const pksave_t *s, int box, int slot, mon_t *m);    /* false: empty (m is a blank of the right format) */
-bool sv_can_put(const pksave_t *s, int box, int slot);          /* slot may be written (not past the end of the party / Ranch) */
+size_t sv_slot_off(const pksave_t *s, int box, int slot, int *size); /* where a slot is in work (box -1: the party) */
+bool sv_get(const pksave_t *s, int box, int slot, mon_t *m); /* false: empty (m is a blank of the right format) */
+bool sv_can_put(const pksave_t *s, int box, int slot); /* slot may be written (not past the end of the party / Ranch) */
 void sv_put(pksave_t *s, int box, int slot, const mon_t *m);
-void sv_remove(pksave_t *s, int box, int slot);                 /* empties it; the party closes up */
-bool sv_can_add(const pksave_t *s);                             /* false on Ranch: it keeps its own count of Pokemon */
+void sv_remove(pksave_t *s, int box, int slot); /* empties it; the party closes up */
+bool sv_can_add(const pksave_t *s);             /* false on Ranch: it keeps its own count of Pokemon */
 
 /* trainer */
 bool sv_has(const pksave_t *s, trfield_t f);

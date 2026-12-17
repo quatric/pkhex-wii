@@ -1,7 +1,7 @@
 #ifndef MCARD_H
 #define MCARD_H
-/* GameCube memory cards in the Wii's Memory Card slots (original Wii only): the Pokemon Colosseum, XD and Box saves on a card
- * are read as standard .gci images and written back in place. Adapted from GodModeWii's mcard.c. */
+/* GameCube memory cards in the Wii's Memory Card slots (original Wii only): the Pokemon Colosseum, XD and Box saves on
+ * a card are read as standard .gci images and written back in place. Adapted from GodModeWii's mcard.c. */
 #include <gccore.h>
 #include <ogc/card.h>
 #include <stdbool.h>
@@ -10,7 +10,7 @@
 typedef struct {
     char name[48];
     char game[5];
-    u32 len;            /* bytes of save data (no .gci header) */
+    u32 len; /* bytes of save data (no .gci header) */
     card_dir dir;
 } mc_save_t;
 
