@@ -29,3 +29,7 @@ Layouts, crypto and checksums are ported from PKHeX and cross-checked against PK
 `export DEVKITPRO=/opt/devkitpro DEVKITPPC=$DEVKITPRO/devkitPPC; make` (libogc2). `make host-test` runs the host checks.
 
 GPL-3.0, like PKHeX. Credits: PKHeX (kwsch and contributors), actoolkit-wii, GodModeWii. The save inspector uses [Dear ImGui](https://github.com/ocornut/imgui) with the GX backend from [imgui_gx_backend](https://github.com/theDtubeTeam/imgui_gx_backend) (MIT, in `libs/imgui`).
+
+---
+
+More open-source projects from [quatric software](https://quatricsoftware.com/).
